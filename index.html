@@ -173,7 +173,15 @@ async function start() {
 $('go').onclick = start;
 $('test').onclick = () => { unlockSound(); setTimeout(() => { pop(); say('펑! 소리 잘 들려요?'); }, 700); };
 // 게임이 내는 말소리·효과음은 quietUntil 동안 듣지 않는다(자기 소리에 반응하지 않게)
-addEventListener('pointerdown', e => { if (e.target.closest('button')) return; if (!useMic) touching = true; });
+// 눌렀을 때: 마이크가 있으면 화면이 조금 움직이고 소리 시범("아—!", "빠방!", "멍멍!")을 들려준다 → 아이가 따라 소리 내게. 진행은 소리로 해야 크게 된다
+let tapAt = 0;
+function tapHint() { const now = performance.now(); if (!S || wait > 0 || now - tapAt < 1200) return; tapAt = now;
+  tone(520, 780, .18, 'sine', .35); setTimeout(() => tone(780, 620, .15, 'sine', .3), 170);
+  if (S === SCENES[0]) { S.v = Math.min(.9, S.v + .08); say('아—!'); }
+  else if (S === SCENES[1]) { S.x = Math.min(.95, S.x + .05); say('빠방!'); }
+  else { S.jump = Math.max(S.jump, .6); say('멍멍!'); }
+  msg.textContent = ['아—!', '빠방!', '멍멍!'][scene]; setTimeout(() => { if (wait <= 0) msg.textContent = ''; }, 1500); }
+addEventListener('pointerdown', e => { if (e.target.closest('button') || $('start').style.display !== 'none') return; if (!useMic) touching = true; else tapHint(); });
 addEventListener('pointerup', () => touching = false); addEventListener('pointercancel', () => touching = false);
 $('b-next').onclick = () => load(scene + 1);
 $('b-more').onclick = () => { sens = Math.min(4, sens * 1.4); msg.textContent = '더 잘 들어요'; setTimeout(() => msg.textContent = '', 1200); };
