@@ -87,8 +87,8 @@ const SCENES = [
         <circle cx="-20" cy="-64" r="7" fill="#4a2a3a"/><circle cx="20" cy="-64" r="7" fill="#4a2a3a"/>
         <ellipse id="mouth" cx="0" cy="-36" rx="10" ry="4" fill="#4a2a3a"/></g></svg>`;
       this.bal = $('bal'); this.mouth = $('mouth'); },
-    step(dt) { if (loud) this.v += dt * .28 * (0.6 + Math.min(level, 2)); else this.v = Math.max(0, this.v - dt * .04);
-      const s = .35 + this.v * 1.15, y = 200 - this.v * 40; this.bal.setAttribute('transform', `translate(200 ${y}) scale(${s})`);
+    step(dt) { if (loud) this.v += dt * .4 * (0.6 + Math.min(level, 2));   // 소리로 커진 만큼은 줄어들지 않는다
+      const p = pulseAmt(this), s = (.35 + this.v * 1.15) * (1 + p * .18), y = 200 - this.v * 40; this.bal.setAttribute('transform', `translate(200 ${y}) scale(${s})`);
       $('str').setAttribute('d', `M200 300 Q195 ${270 - this.v * 20} 200 ${y + 12 * s}`);
       this.mouth.setAttribute('ry', loud ? 14 : 4);
       if (this.v >= 1) { const r = this.bal.getBoundingClientRect(); confetti(r.left + r.width / 2, r.top + r.height / 3, 90); pop(); say('펑! 풍선 펑!'); win('펑!'); return true; } } },
@@ -106,8 +106,8 @@ const SCENES = [
         <g id="puff" opacity="0"><circle cx="-8" cy="38" r="7" fill="#ddd"/><circle cx="-18" cy="32" r="5" fill="#eee"/></g></g></svg>`;
       this.car = $('car'); this.rot = 0; this.honk = 0; },
     step(dt) { const sp = loud ? dt * .22 * (0.6 + Math.min(level, 2)) : 0; this.x = Math.min(1, this.x + sp); this.rot += sp * 2400;
-      const bob = loud ? Math.sin(performance.now() / 60) * 1.5 : 0;
-      this.car.setAttribute('transform', `translate(${10 + this.x * 270} ${180 + bob})`);
+      const bob = loud ? Math.sin(performance.now() / 60) * 1.5 : 0, p = pulseAmt(this);
+      this.car.setAttribute('transform', `translate(${10 + this.x * 270 + p * 18} ${180 + bob - p * 8})`);
       $('w1').setAttribute('transform', `translate(20 46) rotate(${this.rot})`); $('w2').setAttribute('transform', `translate(68 46) rotate(${this.rot})`);
       $('puff').setAttribute('opacity', loud ? 1 : 0);
       if (loud && performance.now() - this.honk > 2600) { this.honk = performance.now(); tone(440, 430, .18, 'square', .08); setTimeout(() => tone(440, 430, .18, 'square', .08), 220); }
@@ -179,14 +179,18 @@ $('go').onclick = start;
 $('mstat').onclick = () => { msg.textContent = useMic ? `마이크 켜짐 · 소리 ${level.toFixed(1)} (1 넘으면 반응)` : (micWhy || '마이크 꺼짐'); setTimeout(() => msg.textContent = '', 3500); };
 $('test').onclick = () => { unlockSound(); setTimeout(() => { pop(); say('펑! 소리 잘 들려요?'); }, 700); };
 // 게임이 내는 말소리·효과음은 quietUntil 동안 듣지 않는다(자기 소리에 반응하지 않게)
-// 눌렀을 때: 마이크가 있으면 화면이 조금 움직이고 소리 시범("아—!", "빠방!", "멍멍!")을 들려준다 → 아이가 따라 소리 내게. 진행은 소리로 해야 크게 된다
+// 눌렀을 때: 단어 글자를 보여 주고 그 단어 소리를 들려주며 살짝 움직였다가 제자리로 돌아온다(진행 없음) → 아이가 따라 소리 내게.
+// 흉내 내서 소리를 내면 훨씬 크게 움직이고, 그만큼은 되돌아가지 않는다
+function pulseAmt(o) { if (!o.pulse) return 0; const k = Math.max(0, (performance.now() - o.pulse) / 450); if (k >= 1) { o.pulse = 0; return 0; } return Math.sin(k * Math.PI); }
+const TAP_WORD = ['펑!', '빠방!', '멍멍!'];
 let tapAt = 0;
 function tapHint() { const now = performance.now(); if (!S || wait > 0 || now - tapAt < 1200) return; tapAt = now;
-  tone(520, 780, .18, 'sine', .35); setTimeout(() => tone(780, 620, .15, 'sine', .3), 170);
-  if (S === SCENES[0]) { S.v = Math.min(.9, S.v + .08); say('아—!'); }
-  else if (S === SCENES[1]) { S.x = Math.min(.95, S.x + .05); say('빠방!'); }
-  else { S.jump = Math.max(S.jump, .6); say('멍멍!'); }
-  msg.textContent = ['아—!', '빠방!', '멍멍!'][scene]; setTimeout(() => { if (wait <= 0) msg.textContent = ''; }, 1500); }
+  S.pulse = now;
+  if (S === SCENES[0]) tone(300, 520, .2, 'sine', .3);
+  else if (S === SCENES[1]) { tone(440, 430, .18, 'square', .08); setTimeout(() => tone(440, 430, .18, 'square', .08), 220); }
+  else { S.jump = Math.max(S.jump, .15); tone(700, 1100, .15, 'triangle', .2); }
+  setTimeout(() => say(TAP_WORD[scene]), 150);
+  msg.textContent = TAP_WORD[scene]; setTimeout(() => { if (wait <= 0) msg.textContent = ''; }, 1500); }
 addEventListener('pointerdown', e => { if (e.target.closest('button') || $('start').style.display !== 'none') return; if (!useMic) touching = true; else tapHint(); });
 addEventListener('pointerup', () => touching = false); addEventListener('pointercancel', () => touching = false);
 $('b-next').onclick = () => load(scene + 1);
