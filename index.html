@@ -62,7 +62,7 @@ let micWhy = '', quietUntil = 0, level = 0, loud = false, scene = 0, S = null, t
 
 // ── 말소리: 성공하면 단어를 또박또박 들려준다 ──
 const voices = () => (speechSynthesis.getVoices() || []).filter(v => /ko/i.test(v.lang));
-function say(t) { if (!sayOn || !window.speechSynthesis) return; try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = 'ko-KR'; u.rate = .8; u.pitch = 1.3; quietUntil = performance.now() + 400 + t.length * 260; u.onend = () => quietUntil = performance.now() + 300; const v = voices()[0]; if (v) u.voice = v; speechSynthesis.speak(u); } catch (e) {} }
+function say(t) { if (!sayOn || !window.speechSynthesis) return; try { speechSynthesis.cancel(); t = String(t).replace(/[~—–]/g, '').trim(); const u = new SpeechSynthesisUtterance(t); u.lang = 'ko-KR'; u.rate = /^[아오우이에]!?$/.test(t) ? .6 : .8; u.pitch = 1.1; quietUntil = performance.now() + 400 + t.length * 260; u.onend = () => quietUntil = performance.now() + 300; const v = voices()[0]; if (v) u.voice = v; speechSynthesis.speak(u); } catch (e) {} }
 
 // ── 효과음 ──
 function tone(f1, f2, d, type = 'sine', vol = .25) { if (!AC) return; quietUntil = Math.max(quietUntil, performance.now() + d * 1000 + 250); const o = AC.createOscillator(), g = AC.createGain(), n = AC.currentTime; o.type = type; o.frequency.setValueAtTime(f1, n); o.frequency.exponentialRampToValueAtTime(f2, n + d); g.gain.setValueAtTime(vol, n); g.gain.exponentialRampToValueAtTime(.001, n + d); o.connect(g).connect(AC.destination); o.start(n); o.stop(n + d); }
@@ -151,9 +151,9 @@ const KIND = {
 // w: 화면 글자, t: 누를 때 들려줄 소리, p: 성공 때 들려줄 짧은 말, k: 놀이 장면(없으면 그림 카드), e: 그림
 const STAGES = [
   { name: '소리 내기', items: [
-    { w: '아~', t: '아아', p: '아~ 풍선이 커졌어!', k: 'balloon' },
+    { w: '아~', t: '아!', p: '아! 풍선이 커졌어!', k: 'balloon' },
     { w: '오!', t: '오!', p: '오! 깜짝 놀랐어', e: '😮' },
-    { w: '이~', t: '이이', p: '이~ 웃어요', e: '😁' } ] },
+    { w: '이~', t: '이!', p: '이! 하고 웃어요', e: '😁' } ] },
   { name: '동물·탈것 소리', items: [
     { w: '빠방', t: '빠방!', p: '빠방! 자동차 도착!', k: 'car' },
     { w: '멍멍', t: '멍멍!', p: '멍멍! 강아지', k: 'dog' },
@@ -220,7 +220,7 @@ function frame(now) {
 function unlockSound() {
   try { if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); AC.resume(); } catch (e) {}
   try { const b = AC.createBuffer(1, 1, 22050), s = AC.createBufferSource(); s.buffer = b; s.connect(AC.destination); s.start(0); } catch (e) {}
-  if (window.speechSynthesis) try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance('베베톡'); u.lang = 'ko-KR'; u.rate = .85; u.pitch = 1.3; const v = voices()[0]; if (v) u.voice = v; speechSynthesis.speak(u); } catch (e) {}
+  if (window.speechSynthesis) try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance('베베톡'); u.lang = 'ko-KR'; u.rate = .85; u.pitch = 1.1; const v = voices()[0]; if (v) u.voice = v; speechSynthesis.speak(u); } catch (e) {}
   tone(660, 880, .25, 'triangle', .35); quietUntil = Math.max(quietUntil, performance.now() + 1500);
 }
 async function start() {
