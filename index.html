@@ -34,7 +34,8 @@ svg{display:block;width:100%;height:100%}
 <div id="meter" hidden><i></i><b></b></div>
 <div id="msg"></div>
 <div id="bar" hidden>
-  <button id="b-next" title="다른 놀이">▶</button>
+  <button id="b-stage" title="단계 바꾸기 (보호자)">1단계</button>
+  <button id="b-next" title="다음 단어">▶</button>
   <button id="b-less" title="덜 민감하게">－</button>
   <button id="b-more" title="더 민감하게">＋</button>
   <button id="b-say" title="말소리 켜기/끄기">🔈</button>
@@ -43,7 +44,7 @@ svg{display:block;width:100%;height:100%}
 <div id="start">
   <h1>베베톡</h1>
   <p style="font-size:22px">소리 내면 움직여요</p>
-  <p>"아!", "빠!" 아무 소리나 내면 풍선이 커지고, 자동차가 달리고, 강아지가 뛰어요.<br>옆에서 어른이 먼저 소리 내 주세요.</p>
+  <p>그림을 누르면 낱말을 들려줘요. 따라서 소리를 내면 그림이 커지고 움직여요.<br>옆에서 어른이 먼저 또박또박 말해 주세요.</p>
   <button id="go">시작!</button>
   <button id="test" style="font:inherit;font-size:18px;border:0;border-radius:14px;padding:12px 20px;background:#fff;color:var(--ink)">🔊 소리 확인</button>
   <p id="note" style="font-size:14px;opacity:.7">마이크를 허락해 주세요. 소리는 저장되지 않아요.</p>
@@ -76,8 +77,8 @@ function drawFx() { cx.clearRect(0, 0, fx.width, fx.height); bits = bits.filter(
 
 // ── 놀이 세 가지 ──
 const COLORS = ['#ff6fa5', '#ffc93c', '#6ad0ff', '#8be38b', '#b78cff', '#ff8a5c'];
-const SCENES = [
-  { name: '풍선', word: '풍선 펑!', make() {
+const KIND = {
+  balloon: { make() {
       this.v = 0; this.c = COLORS[Math.floor(Math.random() * COLORS.length)];
       stage.innerHTML = `<svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid meet">
         <rect width="400" height="300" fill="#ffe9f2"/><circle cx="60" cy="60" r="26" fill="#fff" opacity=".8"/><circle cx="330" cy="50" r="18" fill="#fff" opacity=".8"/>
@@ -91,8 +92,8 @@ const SCENES = [
       const p = pulseAmt(this), s = (.35 + this.v * 1.15) * (1 + p * .18), y = 200 - this.v * 40; this.bal.setAttribute('transform', `translate(200 ${y}) scale(${s})`);
       $('str').setAttribute('d', `M200 300 Q195 ${270 - this.v * 20} 200 ${y + 12 * s}`);
       this.mouth.setAttribute('ry', loud ? 14 : 4);
-      if (this.v >= 1) { const r = this.bal.getBoundingClientRect(); confetti(r.left + r.width / 2, r.top + r.height / 3, 90); pop(); say('펑! 풍선 펑!'); win('펑!'); return true; } } },
-  { name: '자동차', word: '빠방', make() {
+      if (this.v >= 1) { const r = this.bal.getBoundingClientRect(); confetti(r.left + r.width / 2, r.top + r.height / 3, 90); pop(); say(S.it.p); win(S.it.w); return true; } } },
+  car: { make() {
       this.x = 0; this.c = COLORS[Math.floor(Math.random() * COLORS.length)];
       stage.innerHTML = `<svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid meet">
         <rect width="400" height="300" fill="#dff3ff"/><circle cx="340" cy="60" r="30" fill="#ffd84d"/>
@@ -111,8 +112,8 @@ const SCENES = [
       $('w1').setAttribute('transform', `translate(20 46) rotate(${this.rot})`); $('w2').setAttribute('transform', `translate(68 46) rotate(${this.rot})`);
       $('puff').setAttribute('opacity', loud ? 1 : 0);
       if (loud && performance.now() - this.honk > 2600) { this.honk = performance.now(); tone(440, 430, .18, 'square', .08); setTimeout(() => tone(440, 430, .18, 'square', .08), 220); }
-      if (this.x >= 1) { const r = this.car.getBoundingClientRect(); confetti(r.left + r.width / 2, r.top, 80); pop(); say('빠방! 도착!'); win('빠방!'); return true; } } },
-  { name: '강아지', word: '멍멍', make() {
+      if (this.x >= 1) { const r = this.car.getBoundingClientRect(); confetti(r.left + r.width / 2, r.top, 80); pop(); say(S.it.p); win(S.it.w); return true; } } },
+  dog: { make() {
       this.n = 0; this.jump = 0; this.cool = 0;
       stage.innerHTML = `<svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid meet">
         <rect width="400" height="300" fill="#fff4d6"/><rect y="230" width="400" height="70" fill="#b5e08f"/>
@@ -129,11 +130,74 @@ const SCENES = [
       this.dog.setAttribute('transform', `translate(200 ${230 - h})`);
       $('tail').setAttribute('transform', `rotate(${Math.sin(performance.now() / (loud || this.jump ? 60 : 300)) * 18} 40 -44)`);
       $('tongue').setAttribute('ry', loud || this.jump > 0 ? 9 : 0);
-      if (this.n >= 3 && this.jump <= 0) { const r = this.dog.getBoundingClientRect(); confetti(r.left + r.width / 2, r.top, 80); pop(); say('멍멍! 강아지 좋아!'); win('멍멍!'); return true; } } },
+      if (this.n >= 3 && this.jump <= 0) { const r = this.dog.getBoundingClientRect(); confetti(r.left + r.width / 2, r.top, 80); pop(); say(S.it.p); win(S.it.w); return true; } } },
+  // 그림 카드: 소리를 내면 둘레 고리가 차오르고 그림이 커진다(되돌아가지 않음). 다 차면 단어와 짧은 말을 들려준다
+  card: { make() {
+      this.v = 0; const c = COLORS[Math.floor(Math.random() * COLORS.length)];
+      stage.innerHTML = `<svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid meet">
+        <rect width="400" height="300" fill="#fff8ee"/><circle cx="200" cy="150" r="112" fill="${c}" opacity=".18"/>
+        <circle cx="200" cy="150" r="112" fill="none" stroke="#f3dbe6" stroke-width="12"/>
+        <circle id="ring" cx="200" cy="150" r="112" fill="none" stroke="${c}" stroke-width="12" stroke-linecap="round" transform="rotate(-90 200 150)" stroke-dasharray="704" stroke-dashoffset="704"/>
+        <g id="pic" transform="translate(200 150)"><text text-anchor="middle" dominant-baseline="central" font-size="120">${this.it.e}</text></g></svg>`;
+      this.pic = $('pic'); this.ring = $('ring'); this.jump = 0; },
+    step(dt) { if (loud) this.v = Math.min(1, this.v + dt * .4 * (0.6 + Math.min(level, 2)));
+      const p = pulseAmt(this), now = performance.now(), sc = (.8 + this.v * .35) * (1 + p * .15) + this.jump * .3;
+      const rot = loud ? Math.sin(now / 70) * 8 : 0; this.jump = Math.max(0, this.jump - dt * 1.2);
+      this.pic.setAttribute('transform', `translate(200 ${150 - Math.sin(this.jump * Math.PI) * 30}) rotate(${rot}) scale(${sc})`);
+      this.ring.setAttribute('stroke-dashoffset', 704 * (1 - this.v));
+      if (this.v >= 1 && !this.done) { this.done = true; this.jump = 1; const r = this.pic.getBoundingClientRect(); confetti(r.left + r.width / 2, r.top + r.height / 2, 90); pop(); say(S.it.p); win(S.it.w); return true; } } },
+};
+// ── 말 배우기 순서: 모음 → 같은 소리 반복(의성어) → 입술소리(ㅁ·ㅂ·ㅃ) 첫 단어 → 한 글자 → 두 글자 ──
+// w: 화면 글자, t: 누를 때 들려줄 소리, p: 성공 때 들려줄 짧은 말, k: 놀이 장면(없으면 그림 카드), e: 그림
+const STAGES = [
+  { name: '소리 내기', items: [
+    { w: '아~', t: '아아', p: '아~ 풍선이 커졌어!', k: 'balloon' },
+    { w: '오!', t: '오!', p: '오! 깜짝 놀랐어', e: '😮' },
+    { w: '이~', t: '이이', p: '이~ 웃어요', e: '😁' } ] },
+  { name: '동물·탈것 소리', items: [
+    { w: '빠방', t: '빠방!', p: '빠방! 자동차 도착!', k: 'car' },
+    { w: '멍멍', t: '멍멍!', p: '멍멍! 강아지', k: 'dog' },
+    { w: '야옹', t: '야옹', p: '야옹, 고양이', e: '🐱' },
+    { w: '음매', t: '음매', p: '음매, 소', e: '🐮' },
+    { w: '꽥꽥', t: '꽥꽥', p: '꽥꽥, 오리', e: '🦆' },
+    { w: '삐약', t: '삐약', p: '삐약삐약, 병아리', e: '🐥' } ] },
+  { name: '엄마 아빠', items: [
+    { w: '엄마', t: '엄마', p: '엄마! 엄마 좋아', e: '👩' },
+    { w: '아빠', t: '아빠', p: '아빠! 아빠 좋아', e: '👨' },
+    { w: '맘마', t: '맘마', p: '맘마 먹자', e: '🍚' },
+    { w: '까까', t: '까까', p: '까까 주세요', e: '🍪' },
+    { w: '빠이빠이', t: '빠이빠이', p: '빠이빠이, 안녕', e: '👋' } ] },
+  { name: '한 글자', items: [
+    { w: '물', t: '물', p: '물! 물 주세요', e: '💧' },
+    { w: '공', t: '공', p: '공! 공 던져', e: '⚽' },
+    { w: '꽃', t: '꽃', p: '꽃! 꽃 예뻐', e: '🌸' },
+    { w: '눈', t: '눈', p: '눈! 반짝반짝 눈', e: '👀' },
+    { w: '코', t: '코', p: '코! 코 어딨지?', e: '👃' },
+    { w: '발', t: '발', p: '발! 발 쿵쿵', e: '🦶' },
+    { w: '네', t: '네!', p: '네! 대답 잘해요', e: '🙋' } ] },
+  { name: '두 글자', items: [
+    { w: '우유', t: '우유', p: '우유! 우유 마셔요', e: '🥛' },
+    { w: '아기', t: '아기', p: '아기! 귀여운 아기', e: '👶' },
+    { w: '포도', t: '포도', p: '포도! 포도 맛있어', e: '🍇' },
+    { w: '토끼', t: '토끼', p: '토끼! 깡총깡총', e: '🐰' },
+    { w: '안녕', t: '안녕', p: '안녕! 반가워', e: '🙌' },
+    { w: '모자', t: '모자', p: '모자! 모자 써요', e: '🧢' },
+    { w: '사과', t: '사과', p: '사과! 빨간 사과', e: '🍎' },
+    { w: '신발', t: '신발', p: '신발! 신발 신어요', e: '👟' } ] },
 ];
+let lv = 0; try { lv = Math.min(STAGES.length - 1, +localStorage.getItem('bebe-lv') || 0); } catch (e) {}
+let queue = [], played = 0;
+function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+// 지금 단계 단어를 섞어 돌리고, 3개마다 앞 단계 단어 1개를 복습으로 끼운다
+function nextItem() { played++;
+  if (lv > 0 && played % 4 === 0) { const st = STAGES[Math.floor(Math.random() * lv)].items; return st[Math.floor(Math.random() * st.length)]; }
+  if (!queue.length) queue = lv === 0 ? STAGES[0].items.slice() : shuffle(STAGES[lv].items.slice());
+  return queue.shift(); }
 let wait = 0;
 function win(t) { msg.textContent = t; wait = 2.6; }
-function load(i) { scene = (i + SCENES.length) % SCENES.length; S = SCENES[scene]; S.make(); msg.textContent = ''; }
+function load() { const it = nextItem(); S = KIND[it.k || 'card']; S.it = it; S.done = false; S.pulse = 0; S.make(); msg.textContent = ''; }
+function setStage(i) { lv = (i + STAGES.length) % STAGES.length; queue = []; played = 0; try { localStorage.setItem('bebe-lv', lv); } catch (e) {}
+  $('b-stage').textContent = (lv + 1) + '단계'; wait = 0; load(); msg.textContent = STAGES[lv].name; setTimeout(() => { if (wait <= 0 && msg.textContent === STAGES[lv].name) msg.textContent = ''; }, 2000); }
 
 // ── 소리 크기 재기: 처음 1초 조용한 소리를 바닥으로 잡고, 그보다 확실히 크면 "소리 냄" ──
 function readLevel() { if (!an) return 0; an.getFloatTimeDomainData(buf); let s = 0; for (let i = 0; i < buf.length; i++) s += buf[i] * buf[i]; return Math.sqrt(s / buf.length); }
@@ -146,7 +210,7 @@ function frame(now) {
   const th = Math.max(.004, floor * 2.2) / sens;
   level = useMic ? rms / th : 0; loud = touching || (useMic && now >= calUntil && now >= quietUntil && level > 1);
   const m = $('meter'); m.querySelector('i').style.height = Math.min(100, level * 50) + '%'; m.querySelector('b').style.bottom = '50%';
-  if (wait > 0) { wait -= dt; if (wait <= 0) load(scene + 1); } else if (S && S.step(dt)) {}
+  if (wait > 0) { wait -= dt; if (wait <= 0) load(); } else if (S && S.step(dt)) {}
   drawFx();
   if (t0 && now - t0 > PLAY_MIN * 60000) { $('end').style.display = 'flex'; t0 = 0; }
   requestAnimationFrame(frame);
@@ -171,7 +235,7 @@ async function start() {
   try { await document.documentElement.requestFullscreen(); } catch (e) {}
   try { await navigator.wakeLock.request('screen'); } catch (e) {}
   $('start').style.display = 'none'; $('bar').hidden = false; $('meter').hidden = !useMic; $('mstat').textContent = useMic ? '🎤 듣는 중' : '🎤 ✕';
-  calUntil = performance.now() + 2500; t0 = performance.now(); load(0);
+  calUntil = performance.now() + 2500; t0 = performance.now(); $('b-stage').textContent = (lv + 1) + '단계'; load();
   msg.textContent = useMic ? '아!' : micWhy + ' — 지금은 화면을 누르면 움직여요'; if (useMic) setTimeout(() => { if (msg.textContent === '아!') msg.textContent = ''; }, 3000);
   setTimeout(() => say(useMic ? '아! 해 볼까?' : '눌러 볼까?'), 900);
 }
@@ -182,18 +246,18 @@ $('test').onclick = () => { unlockSound(); setTimeout(() => { pop(); say('펑! �
 // 눌렀을 때: 단어 글자를 보여 주고 그 단어 소리를 들려주며 살짝 움직였다가 제자리로 돌아온다(진행 없음) → 아이가 따라 소리 내게.
 // 흉내 내서 소리를 내면 훨씬 크게 움직이고, 그만큼은 되돌아가지 않는다
 function pulseAmt(o) { if (!o.pulse) return 0; const k = Math.max(0, (performance.now() - o.pulse) / 450); if (k >= 1) { o.pulse = 0; return 0; } return Math.sin(k * Math.PI); }
-const TAP_WORD = ['펑!', '빠방!', '멍멍!'];
 let tapAt = 0;
 function tapHint() { const now = performance.now(); if (!S || wait > 0 || now - tapAt < 1200) return; tapAt = now;
-  S.pulse = now;
-  if (S === SCENES[0]) tone(300, 520, .2, 'sine', .3);
-  else if (S === SCENES[1]) { tone(440, 430, .18, 'square', .08); setTimeout(() => tone(440, 430, .18, 'square', .08), 220); }
-  else { S.jump = Math.max(S.jump, .15); tone(700, 1100, .15, 'triangle', .2); }
-  setTimeout(() => say(TAP_WORD[scene]), 150);
-  msg.textContent = TAP_WORD[scene]; setTimeout(() => { if (wait <= 0) msg.textContent = ''; }, 1500); }
+  S.pulse = now; const it = S.it;
+  if (it.k === 'car') { tone(440, 430, .18, 'square', .08); setTimeout(() => tone(440, 430, .18, 'square', .08), 220); }
+  else if (it.k === 'dog') { S.jump = Math.max(S.jump, .15); tone(700, 1100, .15, 'triangle', .2); }
+  else tone(520, 780, .15, 'sine', .25);
+  setTimeout(() => say(it.t), 150);
+  msg.textContent = it.w; setTimeout(() => { if (wait <= 0) msg.textContent = ''; }, 1500); }
 addEventListener('pointerdown', e => { if (e.target.closest('button') || $('start').style.display !== 'none') return; if (!useMic) touching = true; else tapHint(); });
 addEventListener('pointerup', () => touching = false); addEventListener('pointercancel', () => touching = false);
-$('b-next').onclick = () => load(scene + 1);
+$('b-next').onclick = () => { wait = 0; load(); };
+$('b-stage').onclick = () => setStage(lv + 1);
 $('b-more').onclick = () => { sens = Math.min(4, sens * 1.4); msg.textContent = '더 잘 들어요'; setTimeout(() => msg.textContent = '', 1200); };
 $('b-less').onclick = () => { sens = Math.max(.3, sens / 1.4); msg.textContent = '조금 덜 들어요'; setTimeout(() => msg.textContent = '', 1200); };
 $('b-say').onclick = () => { sayOn = !sayOn; $('b-say').textContent = sayOn ? '🔈' : '🔇'; };
