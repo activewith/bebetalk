@@ -68,13 +68,16 @@ let clipsReady = null;
 async function loadClips() { if (!AC || clipsReady) return;
   clipsReady = fetch('audio/index.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : {}).catch(() => ({}));
   clipFile = await clipsReady;
-  for (const [t, f] of Object.entries(clipFile)) fetch('audio/' + f).then(r => r.arrayBuffer()).then(b => AC.decodeAudioData(b)).then(buf => { clipBuf[t] = buf; if (pendingSay && pendingSay.t === t && performance.now() - pendingSay.at < 2000) { pendingSay = null; say(t); } }).catch(() => {}); }
+  for (const [t, f] of Object.entries(clipFile)) fetch('audio/' + f).then(r => r.arrayBuffer()).then(b => AC.decodeAudioData(b)).then(buf => { clipBuf[t] = trimInfo(buf); if (pendingSay && pendingSay.t === t && performance.now() - pendingSay.at < 2000) { pendingSay = null; say(t); } }).catch(() => {}); }
+// TTS 파일 앞뒤의 무음(약 0.2초·1초)을 잘라 튼다 — 뒤 무음 동안 마이크가 아이 소리를 못 듣는 걸 막는다
+function trimInfo(buf) { const d = buf.getChannelData(0), th = .01; let a = 0, z = d.length - 1; while (a < z && Math.abs(d[a]) < th) a++; while (z > a && Math.abs(d[z]) < th) z--;
+  const sr = buf.sampleRate, from = Math.max(0, a / sr - .03), to = Math.min(buf.duration, z / sr + .08); return { buf, from, dur: Math.max(.05, to - from) }; }
 function say(t) { if (!sayOn) return; t = String(t).replace(/[~—–]/g, '').trim();
   const buf = clipBuf[t];
   if (!buf && clipFile[t]) { const ps = pendingSay = { t, at: performance.now() }; setTimeout(() => { if (pendingSay === ps) { pendingSay = null; sayTTS(t); } }, 1500); return; }   // 아직 받는 중이면 받자마자 틀고, 늦으면 기기 TTS
   if (buf && AC) { try { if (window.speechSynthesis) speechSynthesis.cancel(); if (clipSrc) try { clipSrc.stop(); } catch (e) {}
-      const s = AC.createBufferSource(), g = AC.createGain(); s.buffer = buf; g.gain.value = 1; s.connect(g).connect(AC.destination); s.start(); clipSrc = s;
-      quietUntil = Math.max(quietUntil, performance.now() + buf.duration * 1000 + 300); return; } catch (e) {} }
+      const s = AC.createBufferSource(), g = AC.createGain(); s.buffer = buf.buf; g.gain.value = 1; s.connect(g).connect(AC.destination); s.start(0, buf.from, buf.dur); clipSrc = s;
+      quietUntil = Math.max(quietUntil, performance.now() + buf.dur * 1000 + 300); return; } catch (e) {} }
   sayTTS(t); }
 function sayTTS(t) { if (!window.speechSynthesis) return; try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = 'ko-KR'; u.rate = /^[아오우이에]!?$/.test(t) ? .6 : .8; u.pitch = 1.1; quietUntil = performance.now() + 400 + t.length * 260; u.onend = () => quietUntil = performance.now() + 300; const v = voices()[0]; if (v) u.voice = v; speechSynthesis.speak(u); } catch (e) {} }
 
