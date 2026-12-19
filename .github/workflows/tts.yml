@@ -1,0 +1,26 @@
+name: 말소리 만들기
+# index.html의 낱말이 바뀌면 바뀐 말만 mp3로 새로 만들어 audio/에 올린다. 수동 실행도 가능.
+on:
+  push:
+    branches: [main]
+    paths: [index.html, tools/make_tts.py, .github/workflows/tts.yml]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: tts
+jobs:
+  make:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install edge-tts==7.*
+      - run: python tools/make_tts.py
+      - name: 바뀐 파일 올리기
+        run: |
+          git add -A audio
+          if git diff --cached --quiet; then echo "바뀐 말소리 없음"; exit 0; fi
+          git -c user.name="bebetalk-bot" -c user.email="actions@users.noreply.github.com" commit -m "말소리 mp3 갱신"
+          git push

@@ -62,7 +62,21 @@ let micWhy = '', quietUntil = 0, level = 0, loud = false, scene = 0, S = null, t
 
 // ── 말소리: 성공하면 단어를 또박또박 들려준다 ──
 const voices = () => (speechSynthesis.getVoices() || []).filter(v => /ko/i.test(v.lang));
-function say(t) { if (!sayOn || !window.speechSynthesis) return; try { speechSynthesis.cancel(); t = String(t).replace(/[~—–]/g, '').trim(); const u = new SpeechSynthesisUtterance(t); u.lang = 'ko-KR'; u.rate = /^[아오우이에]!?$/.test(t) ? .6 : .8; u.pitch = 1.1; quietUntil = performance.now() + 400 + t.length * 260; u.onend = () => quietUntil = performance.now() + 300; const v = voices()[0]; if (v) u.voice = v; speechSynthesis.speak(u); } catch (e) {} }
+// 미리 만든 mp3(audio/index.json)가 있으면 그걸 틀고, 없으면 기기 TTS로 읽는다 → 기기마다 목소리가 달라지지 않게
+let clipFile = {}, clipBuf = {}, clipSrc = null, pendingSay = null;
+let clipsReady = null;
+async function loadClips() { if (!AC || clipsReady) return;
+  clipsReady = fetch('audio/index.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : {}).catch(() => ({}));
+  clipFile = await clipsReady;
+  for (const [t, f] of Object.entries(clipFile)) fetch('audio/' + f).then(r => r.arrayBuffer()).then(b => AC.decodeAudioData(b)).then(buf => { clipBuf[t] = buf; if (pendingSay && pendingSay.t === t && performance.now() - pendingSay.at < 2000) { pendingSay = null; say(t); } }).catch(() => {}); }
+function say(t) { if (!sayOn) return; t = String(t).replace(/[~—–]/g, '').trim();
+  const buf = clipBuf[t];
+  if (!buf && clipFile[t]) { const ps = pendingSay = { t, at: performance.now() }; setTimeout(() => { if (pendingSay === ps) { pendingSay = null; sayTTS(t); } }, 1500); return; }   // 아직 받는 중이면 받자마자 틀고, 늦으면 기기 TTS
+  if (buf && AC) { try { if (window.speechSynthesis) speechSynthesis.cancel(); if (clipSrc) try { clipSrc.stop(); } catch (e) {}
+      const s = AC.createBufferSource(), g = AC.createGain(); s.buffer = buf; g.gain.value = 1; s.connect(g).connect(AC.destination); s.start(); clipSrc = s;
+      quietUntil = Math.max(quietUntil, performance.now() + buf.duration * 1000 + 300); return; } catch (e) {} }
+  sayTTS(t); }
+function sayTTS(t) { if (!window.speechSynthesis) return; try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = 'ko-KR'; u.rate = /^[아오우이에]!?$/.test(t) ? .6 : .8; u.pitch = 1.1; quietUntil = performance.now() + 400 + t.length * 260; u.onend = () => quietUntil = performance.now() + 300; const v = voices()[0]; if (v) u.voice = v; speechSynthesis.speak(u); } catch (e) {} }
 
 // ── 효과음 ──
 function tone(f1, f2, d, type = 'sine', vol = .25) { if (!AC) return; quietUntil = Math.max(quietUntil, performance.now() + d * 1000 + 250); const o = AC.createOscillator(), g = AC.createGain(), n = AC.currentTime; o.type = type; o.frequency.setValueAtTime(f1, n); o.frequency.exponentialRampToValueAtTime(f2, n + d); g.gain.setValueAtTime(vol, n); g.gain.exponentialRampToValueAtTime(.001, n + d); o.connect(g).connect(AC.destination); o.start(n); o.stop(n + d); }
@@ -92,7 +106,7 @@ const KIND = {
       const p = pulseAmt(this), s = (.35 + this.v * 1.15) * (1 + p * .18), y = 200 - this.v * 40; this.bal.setAttribute('transform', `translate(200 ${y}) scale(${s})`);
       $('str').setAttribute('d', `M200 300 Q195 ${270 - this.v * 20} 200 ${y + 12 * s}`);
       this.mouth.setAttribute('ry', loud ? 14 : 4);
-      if (this.v >= 1) { const r = this.bal.getBoundingClientRect(); confetti(r.left + r.width / 2, r.top + r.height / 3, 90); pop(); say(S.it.p); win(S.it.w); return true; } } },
+      if (this.v >= 1) { const r = this.bal.getBoundingClientRect(); confetti(r.left + r.width / 2, r.top + r.height / 3, 90); pop(); const p_ = S.it.p; setTimeout(() => say(p_), 500); win(S.it.w); return true; } } },
   car: { make() {
       this.x = 0; this.c = COLORS[Math.floor(Math.random() * COLORS.length)];
       stage.innerHTML = `<svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid meet">
@@ -112,7 +126,7 @@ const KIND = {
       $('w1').setAttribute('transform', `translate(20 46) rotate(${this.rot})`); $('w2').setAttribute('transform', `translate(68 46) rotate(${this.rot})`);
       $('puff').setAttribute('opacity', loud ? 1 : 0);
       if (loud && performance.now() - this.honk > 2600) { this.honk = performance.now(); tone(440, 430, .18, 'square', .08); setTimeout(() => tone(440, 430, .18, 'square', .08), 220); }
-      if (this.x >= 1) { const r = this.car.getBoundingClientRect(); confetti(r.left + r.width / 2, r.top, 80); pop(); say(S.it.p); win(S.it.w); return true; } } },
+      if (this.x >= 1) { const r = this.car.getBoundingClientRect(); confetti(r.left + r.width / 2, r.top, 80); pop(); const p_ = S.it.p; setTimeout(() => say(p_), 500); win(S.it.w); return true; } } },
   dog: { make() {
       this.n = 0; this.jump = 0; this.cool = 0;
       stage.innerHTML = `<svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid meet">
@@ -130,7 +144,7 @@ const KIND = {
       this.dog.setAttribute('transform', `translate(200 ${230 - h})`);
       $('tail').setAttribute('transform', `rotate(${Math.sin(performance.now() / (loud || this.jump ? 60 : 300)) * 18} 40 -44)`);
       $('tongue').setAttribute('ry', loud || this.jump > 0 ? 9 : 0);
-      if (this.n >= 3 && this.jump <= 0) { const r = this.dog.getBoundingClientRect(); confetti(r.left + r.width / 2, r.top, 80); pop(); say(S.it.p); win(S.it.w); return true; } } },
+      if (this.n >= 3 && this.jump <= 0) { const r = this.dog.getBoundingClientRect(); confetti(r.left + r.width / 2, r.top, 80); pop(); const p_ = S.it.p; setTimeout(() => say(p_), 500); win(S.it.w); return true; } } },
   // 그림 카드: 소리를 내면 둘레 고리가 차오르고 그림이 커진다(되돌아가지 않음). 다 차면 단어와 짧은 말을 들려준다
   card: { make() {
       this.v = 0; const c = COLORS[Math.floor(Math.random() * COLORS.length)];
@@ -145,7 +159,7 @@ const KIND = {
       const rot = loud ? Math.sin(now / 70) * 8 : 0; this.jump = Math.max(0, this.jump - dt * 1.2);
       this.pic.setAttribute('transform', `translate(200 ${150 - Math.sin(this.jump * Math.PI) * 30}) rotate(${rot}) scale(${sc})`);
       this.ring.setAttribute('stroke-dashoffset', 704 * (1 - this.v));
-      if (this.v >= 1 && !this.done) { this.done = true; this.jump = 1; const r = this.pic.getBoundingClientRect(); confetti(r.left + r.width / 2, r.top + r.height / 2, 90); pop(); say(S.it.p); win(S.it.w); return true; } } },
+      if (this.v >= 1 && !this.done) { this.done = true; this.jump = 1; const r = this.pic.getBoundingClientRect(); confetti(r.left + r.width / 2, r.top + r.height / 2, 90); pop(); const p_ = S.it.p; setTimeout(() => say(p_), 500); win(S.it.w); return true; } } },
 };
 // ── 말 배우기 순서: 모음 → 같은 소리 반복(의성어) → 입술소리(ㅁ·ㅂ·ㅃ) 첫 단어 → 한 글자 → 두 글자 ──
 // w: 화면 글자, t: 누를 때 들려줄 소리, p: 성공 때 들려줄 짧은 말, k: 놀이 장면(없으면 그림 카드), e: 그림
@@ -220,8 +234,9 @@ function frame(now) {
 function unlockSound() {
   try { if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); AC.resume(); } catch (e) {}
   try { const b = AC.createBuffer(1, 1, 22050), s = AC.createBufferSource(); s.buffer = b; s.connect(AC.destination); s.start(0); } catch (e) {}
-  if (window.speechSynthesis) try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance('베베톡'); u.lang = 'ko-KR'; u.rate = .85; u.pitch = 1.1; const v = voices()[0]; if (v) u.voice = v; speechSynthesis.speak(u); } catch (e) {}
+  if (window.speechSynthesis) try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance('.'); u.lang = 'ko-KR'; u.volume = 0; const v = voices()[0]; if (v) u.voice = v; speechSynthesis.speak(u); } catch (e) {}
   tone(660, 880, .25, 'triangle', .35); quietUntil = Math.max(quietUntil, performance.now() + 1500);
+  loadClips();
 }
 async function start() {
   unlockSound();
@@ -241,7 +256,7 @@ async function start() {
 }
 $('go').onclick = start;
 $('mstat').onclick = () => { msg.textContent = useMic ? `마이크 켜짐 · 소리 ${level.toFixed(1)} (1 넘으면 반응)` : (micWhy || '마이크 꺼짐'); setTimeout(() => msg.textContent = '', 3500); };
-$('test').onclick = () => { unlockSound(); setTimeout(() => { pop(); say('펑! 소리 잘 들려요?'); }, 700); };
+$('test').onclick = () => { unlockSound(); setTimeout(() => { pop(); say('소리 잘 들려요?'); }, 700); };
 // 게임이 내는 말소리·효과음은 quietUntil 동안 듣지 않는다(자기 소리에 반응하지 않게)
 // 눌렀을 때: 단어 글자를 보여 주고 그 단어 소리를 들려주며 살짝 움직였다가 제자리로 돌아온다(진행 없음) → 아이가 따라 소리 내게.
 // 흉내 내서 소리를 내면 훨씬 크게 움직이고, 그만큼은 되돌아가지 않는다
