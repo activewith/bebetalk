@@ -212,7 +212,10 @@ function nextItem() { played++;
   return queue.shift(); }
 let wait = 0;
 function win(t) { msg.textContent = t; wait = 2.6; }
-function load() { const it = nextItem(); S = KIND[it.k || 'card']; S.it = it; S.done = false; S.pulse = 0; S.make(); msg.textContent = ''; }
+function load() { const it = nextItem(); S = KIND[it.k || 'card']; S.it = it; S.done = false; S.pulse = 0; S.hintAt = performance.now() + 2200; S.hints = 0; S.make(); msg.textContent = ''; }
+// 낱말 시범: 새 그림이 나오면 낱말을 들려주고, 소리가 없으면 6초마다 다시(최대 3번) — 누르지 않아도 들을 수 있게
+function modelWord(now) { if (!S || !S.it) return; if (loud) { S.hintAt = Math.max(S.hintAt, now + 6000); return; }
+  if (now >= S.hintAt && S.hints < 3) { S.hints++; S.hintAt = now + 6000; say(S.it.t); msg.textContent = S.it.w; setTimeout(() => { if (wait <= 0 && msg.textContent === S.it.w) msg.textContent = ''; }, 1600); } }
 function setStage(i) { lv = (i + STAGES.length) % STAGES.length; queue = []; played = 0; try { localStorage.setItem('bebe-lv', lv); } catch (e) {}
   $('b-stage').textContent = (lv + 1) + '단계'; wait = 0; load(); msg.textContent = STAGES[lv].name; setTimeout(() => { if (wait <= 0 && msg.textContent === STAGES[lv].name) msg.textContent = ''; }, 2000); }
 
@@ -227,7 +230,7 @@ function frame(now) {
   const th = Math.max(.004, floor * 2.2) / sens;
   level = useMic ? rms / th : 0; loud = touching || (useMic && now >= calUntil && now >= quietUntil && level > 1);
   const m = $('meter'); m.querySelector('i').style.height = Math.min(100, level * 50) + '%'; m.querySelector('b').style.bottom = '50%';
-  if (wait > 0) { wait -= dt; if (wait <= 0) load(); } else if (S && S.step(dt)) {}
+  if (wait > 0) { wait -= dt; if (wait <= 0) load(); } else if (S && S.step(dt)) {} else if (t0) modelWord(now);
   drawFx();
   if (t0 && now - t0 > PLAY_MIN * 60000) { $('end').style.display = 'flex'; t0 = 0; }
   requestAnimationFrame(frame);
@@ -264,15 +267,7 @@ $('test').onclick = () => { unlockSound(); setTimeout(() => { pop(); say('소리
 // 눌렀을 때: 단어 글자를 보여 주고 그 단어 소리를 들려주며 살짝 움직였다가 제자리로 돌아온다(진행 없음) → 아이가 따라 소리 내게.
 // 흉내 내서 소리를 내면 훨씬 크게 움직이고, 그만큼은 되돌아가지 않는다
 function pulseAmt(o) { if (!o.pulse) return 0; const k = Math.max(0, (performance.now() - o.pulse) / 450); if (k >= 1) { o.pulse = 0; return 0; } return Math.sin(k * Math.PI); }
-let tapAt = 0;
-function tapHint() { const now = performance.now(); if (!S || wait > 0 || now - tapAt < 1200) return; tapAt = now;
-  S.pulse = now; const it = S.it;
-  if (it.k === 'car') { tone(440, 430, .18, 'square', .08); setTimeout(() => tone(440, 430, .18, 'square', .08), 220); }
-  else if (it.k === 'dog') { S.jump = Math.max(S.jump, .15); tone(700, 1100, .15, 'triangle', .2); }
-  else tone(520, 780, .15, 'sine', .25);
-  setTimeout(() => say(it.t), 150);
-  msg.textContent = it.w; setTimeout(() => { if (wait <= 0) msg.textContent = ''; }, 1500); }
-addEventListener('pointerdown', e => { if (e.target.closest('button') || $('start').style.display !== 'none') return; if (!useMic) touching = true; else tapHint(); });
+addEventListener('pointerdown', e => { if (e.target.closest('button') || $('start').style.display !== 'none') return; if (!useMic) touching = true; });   // 마이크가 있으면 눌러도 반응하지 않는다(누르기가 아니라 소리에 집중하게)
 addEventListener('pointerup', () => touching = false); addEventListener('pointercancel', () => touching = false);
 $('b-next').onclick = () => { wait = 0; load(); };
 $('b-stage').onclick = () => setStage(lv + 1);
